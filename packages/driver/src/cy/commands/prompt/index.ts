@@ -40,6 +40,10 @@ const initializeModule = async (Cypress: Cypress.Cypress): Promise<CyPromptDrive
   const { success, error } = await Cypress.backend('wait:for:prompt:ready')
 
   if (error) {
+    if ('cyPromptDisabled' in error && error.cyPromptDisabled) {
+      $errUtils.throwErrByPath('prompt.promptDisabled')
+    }
+
     if ('code' in error && isNonRetriableCertErrorCode(error.code as string)) {
       $errUtils.throwErrByPath('prompt.promptProxyError', {
         args: {
