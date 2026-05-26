@@ -1396,6 +1396,11 @@ export default {
       `,
       docsUrl: 'https://on.cypress.io/proxy-configuration',
     },
+    promptDisabled: stripIndent`\
+      \`cy.prompt\` is disabled because the \`CYPRESS_DISABLE_AI\` environment variable is set.
+
+      Unset \`CYPRESS_DISABLE_AI\` to re-enable \`cy.prompt\`.
+    `,
   },
 
   proxy: {

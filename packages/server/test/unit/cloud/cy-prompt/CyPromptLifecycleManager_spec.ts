@@ -117,6 +117,7 @@ describe('CyPromptLifecycleManager', () => {
     sinon.restore()
 
     delete process.env.CYPRESS_LOCAL_CY_PROMPT_PATH
+    delete process.env.CYPRESS_DISABLE_AI
   })
 
   describe('initializeCyPromptManager', () => {
@@ -672,6 +673,70 @@ describe('CyPromptLifecycleManager', () => {
           'Authorization': 'Bearer test-token',
         },
       })
+    })
+  })
+
+  describe('CYPRESS_DISABLE_AI', () => {
+    const expectDisabled = async () => {
+      cyPromptLifecycleManager.initializeCyPromptManager({
+        cloudDataSource: mockCloudDataSource,
+        ctx: mockCtx,
+        record: true,
+        key: '123e4567-e89b-12d3-a456-426614174000',
+        projectId: 'test-project-id',
+      })
+
+      // Manager is still registered so socket handlers that optional-chain through
+      // ctx.coreData.cyPromptLifecycleManager don't NPE.
+      expect(mockCtx.update).to.be.calledOnce
+
+      // No network or bundle work is triggered.
+      expect(postCyPromptSessionStub).to.not.be.called
+      expect(ensureCyPromptBundleStub).to.not.be.called
+      expect(cyPromptManagerSetupStub).to.not.be.called
+      expect(reportCyPromptErrorStub).to.not.be.called
+
+      // Resolves with a disabled-sentinel error rather than rejecting,
+      // so `wait:for:prompt:ready` returns { success: false, error } cleanly.
+      const result = await cyPromptLifecycleManager.getCyPrompt()
+
+      expect(result.cyPromptManager).to.be.undefined
+      expect(result.error).to.be.an.instanceOf(Error)
+      expect((result.error as Error & { cyPromptDisabled?: boolean }).cyPromptDisabled).to.equal(true)
+      expect(result.error?.message).to.include('CYPRESS_DISABLE_AI')
+    }
+
+    it('short-circuits initialization when set to "1"', async () => {
+      process.env.CYPRESS_DISABLE_AI = '1'
+
+      await expectDisabled()
+    })
+
+    it('short-circuits initialization when set to "true"', async () => {
+      process.env.CYPRESS_DISABLE_AI = 'true'
+
+      await expectDisabled()
+    })
+
+    it('does not gate initialization when unset', async () => {
+      cyPromptLifecycleManager.initializeCyPromptManager({
+        cloudDataSource: mockCloudDataSource,
+        ctx: mockCtx,
+        record: true,
+        key: '123e4567-e89b-12d3-a456-426614174000',
+      })
+
+      const mockManifest = {
+        'server/index.js': 'c3c4ab913ca059819549f105e756a4c4471df19abef884ce85eafc7b7970e7b4',
+      }
+
+      ensureCyPromptBundleStub.resolves({ manifest: mockManifest, cyPromptPath: path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc') })
+
+      await new Promise((resolve) => {
+        cyPromptLifecycleManager.registerCyPromptReadyListener(() => resolve(null))
+      })
+
+      expect(postCyPromptSessionStub).to.be.calledOnce
     })
   })
 

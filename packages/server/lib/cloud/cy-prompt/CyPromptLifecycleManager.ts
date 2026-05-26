@@ -67,6 +67,16 @@ export class CyPromptLifecycleManager {
       data.cyPromptLifecycleManager = this
     })
 
+    if (process.env.CYPRESS_DISABLE_AI === '1' || process.env.CYPRESS_DISABLE_AI === 'true') {
+      debug('cy prompt is disabled via CYPRESS_DISABLE_AI')
+      const disabledError = new Error('cy.prompt is disabled because CYPRESS_DISABLE_AI is set') as Error & { cyPromptDisabled: true }
+
+      disabledError.cyPromptDisabled = true
+      this.cyPromptManagerPromise = Promise.resolve({ error: disabledError })
+
+      return
+    }
+
     const recordingInfo = {
       get runId () {
         return ctx.coreData.currentRecordingInfo.runId
